@@ -1,0 +1,15 @@
+{
+  "name": "xia-pos",
+  "version": "1.0.0",
+  "description": "XIA POS System - Punto de Venta",
+  "private": true,
+  "scripts": {
+    "dev": "bash -c 'docker compose up -d && echo \"Esperando servicios...\" && sleep 8 && echo \"✅ Backend listo en http://localhost:8000\" && echo \"🚀 Iniciando frontend...\" && cd frontend && npm run dev'",
+    "build": "cd frontend && npm run build",
+    "start": "cd frontend && npm start",
+    "stop": "docker compose down",
+    "reset": "docker compose down -v && docker compose up -d --build",
+    "logs": "docker compose logs -f",
+    "db:fresh": "docker compose exec backend php artisan migrate:fresh --force && docker compose exec backend php artisan db:seed --class=DatabaseSeeder --force"
+  }
+}

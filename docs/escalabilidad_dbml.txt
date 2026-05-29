@@ -1,0 +1,217 @@
+// ======================================================================
+// CAPA DE ESCALABILIDAD - Complemento al Rediseño XIA
+// Pega en https://dbdiagram.io junto con rediseno_dbml.txt
+// ======================================================================
+
+// ======================================================================
+// 1. TABLAS DE AGREGACIÓN / MATERIALIZADAS (Lecturas rápidas sin JOINs)
+// ======================================================================
+
+Table producto_catalogo_mview {
+  id_producto int [pk, ref: > producto.id]
+  codigo varchar(30)
+  codigo_barras varchar(50)
+  nombre varchar(250)
+  marca_nombre varchar(150)
+  fabricante_nombre varchar(150)
+  segmento_nombre varchar(150)
+  presentacion_nombre varchar(150)
+  unidad_abreviatura varchar(10)
+  precio_venta decimal(12,4)
+  iva double
+  ieps double
+  stock_global decimal(10,2)
+  imagen_principal varchar(500)
+  activo boolean
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    (activo, nombre)
+    (activo, segmento_nombre, marca_nombre)
+    codigo_barras [unique]
+  }
+  
+  Note: '''VISTA MATERIALIZADA.
+  Se refresca con trigger/postgres cada vez que:
+  - Cambia un producto
+  - Cambia un precio
+  - Cambia el stock (suma de todos los almacenes)
+  - Se actualiza una imagen principal
+  Evita JOIN de 7 tablas en cada búsqueda del admin.
+  Refresco: PostgreSQL MATERIALIZED VIEW con REFRESH CONCURRENTLY
+  cada 60 segundos (o trigger en tablas fuente).'''
+}
+
+// ======================================================================
+// 2. TABLAS DE PARTICIONAMIENTO (Datos de alta rotación)
+// ======================================================================
+
+Table carga_archivo {
+  id int [pk]
+  fecha_carga date [not null]
+  id_almacen_origen int
+  id_almacen_destino int
+  tipo_carga varchar(20)
+  estatus varchar(20)
+  notas text
+  created_by varchar(50)
+  created_at timestamp
+  
+  indexes {
+    (fecha_carga)
+  }
+  
+  Note: '''ARCHIVO HISTÓRICO de cargas completadas/canceladas > 90 días.
+  Se mueven con batch nocturno desde la tabla carga principal.
+  Mantiene la tabla carga pequeña y rápida (< 100K registros activos).
+  Partición: por año/mes.'''
+}
+
+Table venta_archivo {
+  id bigint [pk]
+  folio varchar(30)
+  id_cliente int
+  id_almacen int
+  fecha timestamp
+  total decimal(12,4)
+  estatus varchar(20)
+  
+  Note: "ARCHIVO HISTÓRICO de ventas > 6 meses. Partición por año."
+}
+
+// ======================================================================
+// 3. TABLAS DE CACHÉ / CONTADORES (Evita COUNT(*) masivos)
+// ======================================================================
+
+Table inventario_contador {
+  id_almacen int [pk, ref: > almacen.id]
+  total_productos int [default: 0, note: "Cuántos productos distintos en el almacén"]
+  total_piezas decimal(14,2) [default: 0, note: "Suma total de stock_disponible"]
+  productos_bajo_minimo int [default: 0, note: "Productos con stock < stock_minimo"]
+  valor_inventario decimal(16,2) [default: 0, note: "Suma de stock_disponible * precio_costo"]
+  updated_at timestamp [default: `now()`, not null]
+  
+  Note: "Contadores precalculados. Se actualizan con trigger al modificar inventario."
+}
+
+Table venta_contador_diario {
+  fecha date [pk]
+  id_almacen int [pk, ref: > almacen.id]
+  total_ventas int [default: 0]
+  total_importe decimal(16,2) [default: 0]
+  total_cancelaciones int [default: 0]
+  
+  indexes {
+    (fecha)
+  }
+  
+  Note: "Resumen diario. Se actualiza al completar cada venta (incremento atómico)."
+}
+
+// ======================================================================
+// 4. TABLAS DE AUDITORÍA (Event Sourcing ligero)
+// ======================================================================
+
+Table auditoria_cambio {
+  id bigint [pk, increment]
+  tabla varchar(50) [not null, note: "Tabla afectada"]
+  id_registro int [not null, note: "ID del registro modificado"]
+  operacion varchar(10) [not null, note: "INSERT, UPDATE, DELETE"]
+  campo varchar(50) [note: "null si es INSERT/DELETE completo"]
+  valor_anterior text
+  valor_nuevo text
+  usuario varchar(50)
+  ip varchar(45)
+  created_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    (tabla, id_registro) [note: "Historial de cambios de un registro"]
+    (created_at) [note: "Auditoría por período"]
+    (usuario, created_at) [note: "Auditoría por usuario"]
+  }
+  
+  Note: '''PARTICIÓN por mes (tabla de alto volumen).
+  Se llena con triggers PostgreSQL en tablas críticas:
+  producto, producto_precio, carga, inventario, venta.
+  Opcional: usar Debezium + Kafka en lugar de triggers para no acoplar.'''
+}
+
+// ======================================================================
+// 5. MULTI-TENANCY (Si el sistema se vende a múltiples negocios)
+// ======================================================================
+
+Table tenant {
+  id int [pk, increment]
+  nombre varchar(150) [not null]
+  subdominio varchar(50) [unique, not null, note: "tenant1.xia.com"]
+  plan varchar(20) [default: "BASICO", note: "BASICO, PROFESIONAL, ENTERPRISE"]
+  max_usuarios int [default: 5]
+  max_almacenes int [default: 1]
+  max_productos int [default: 1000]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  
+  Note: '''Cada tenant tiene su propio schema en PostgreSQL:
+  schema_xia_catalogs_1, schema_xia_catalogs_2, etc.
+  Un pool de conexiones por tenant en HikariCP.
+  Sharding: tenants grandes en su propia instancia de BD.'''
+}
+
+// ======================================================================
+// 6. COLAS / OUTBOX (Para procesamiento asíncrono)
+// ======================================================================
+
+Table outbox_evento {
+  id bigint [pk, increment]
+  aggregate_type varchar(50) [not null, note: "Producto, Venta, Carga"]
+  aggregate_id varchar(50) [not null]
+  event_type varchar(50) [not null, note: "ProductoCreado, StockActualizado, VentaCompletada"]
+  payload jsonb [not null]
+  created_at timestamp [default: `now()`, not null]
+  procesado boolean [default: false]
+  
+  indexes {
+    (procesado, created_at) [note: "Consumidor lee pendientes ordenados"]
+    (aggregate_type, aggregate_id) [note: "Eventos de una entidad"]
+  }
+  
+  Note: '''PATRÓN TRANSACTIONAL OUTBOX.
+  En la misma transacción que modifica una tabla, se inserta aquí.
+  Un worker lee y publica a RabbitMQ/Kafka.
+  Garantiza: no se pierden eventos si el broker falla.
+  Usos:
+  - Actualizar producto_catalogo_mview
+  - Notificar bajo stock a admin
+  - Enviar factura por email
+  - Sincronizar con ERP externo'''
+}
+
+// ======================================================================
+// AGRUPACIONES DE ESCALABILIDAD
+// ======================================================================
+
+TableGroup "Escalabilidad - Vistas Materializadas" {
+  producto_catalogo_mview
+}
+
+TableGroup "Escalabilidad - Archivo/Particiones" {
+  carga_archivo
+  venta_archivo
+}
+
+TableGroup "Escalabilidad - Contadores" {
+  inventario_contador
+  venta_contador_diario
+}
+
+TableGroup "Escalabilidad - Auditoría" {
+  auditoria_cambio
+}
+
+TableGroup "Escalabilidad - Multi-Tenancy" {
+  tenant
+}
+
+TableGroup "Escalabilidad - Eventos Asíncronos" {
+  outbox_evento
+}

@@ -1,0 +1,36 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://ec2-54-203-111-195.us-west-2.compute.amazonaws.com:5432/xiaproduction
+#dev	jdbc:postgresql://ec2-54-149-186-27.us-west-2.compute.amazonaws.com/xiaproduction
+#Prod 1    url: jdbc:postgresql://ec2-54-214-109-173.us-west-2.compute.amazonaws.com/xiaproduction
+    username: postgres
+    password: pr0duct10n$
+#    username: xia_user
+#    password: 4dm1n
+    hikari:      auto-commit: true
+      connection-timeout: 20000
+      max-lifetime: 600000 #10mins
+      maximum-pool-size: 50
+      minimum-idle: 10
+  jpa:
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        default_schema: xia_maestra_system
+        show_sql: true
+        temp:
+          use_jdbc_metadata_defaults: false
+        jdbc:
+          lob:
+            non_contextual_creation: true
+        naming:
+          implicit-strategy: org.hibernate.boot.model.naming.ImplicitNamingStrategyLegacyJpaImpl
+          physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
+        id:
+          new_generator_mappings:true
+    hibernate:
+      ddl-auto: none 
+server:
+    port: 9080
+    servlet:
+        contextPath: /xia    

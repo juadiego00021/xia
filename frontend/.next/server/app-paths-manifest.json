@@ -1,0 +1,5 @@
+{
+  "/admin/dashboard/page": "app/admin/dashboard/page.js",
+  "/admin/reportes/page": "app/admin/reportes/page.js",
+  "/admin/almacenes/stock/page": "app/admin/almacenes/stock/page.js"
+}

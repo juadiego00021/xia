@@ -1,0 +1,515 @@
+// ======================================================================
+// REDISEÑO COMPLETO - Base de Datos XIA
+// Optimizado para ORM (JPA/Hibernate), escalable y con buenas practicas
+// Pega en https://dbdiagram.io para visualizar
+// ======================================================================
+
+// ========================== SCHEMAS =================================
+// schema_xia_catalogs   → Catálogos maestros (baja mutación, alta lectura)
+// schema_xia_products   → Productos e inventario (media mutación)
+// schema_xia_taxes      → Impuestos y configuración fiscal
+// schema_xia_warehouse  → Almacenes, cargas y movimientos
+// schema_xia_sales      → Ventas, clientes (futuro microservicio :9082)
+
+// ======================================================================
+// 1. CATÁLOGOS MAESTROS  (schema_xia_catalogs)
+// ======================================================================
+
+Table marca {
+  id int [pk, increment, note: "PK autogenerada"]
+  codigo varchar(20) [unique, not null, note: "Código único de marca"]
+  nombre varchar(150) [not null, note: "Nombre descriptivo"]
+  activo boolean [default: true, note: "Soft delete: true=activo"]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  created_by varchar(50)
+  updated_by varchar(50)
+  
+  indexes {
+    codigo [unique]
+    (activo, nombre) [note: "Búsqueda de catálogos activos"]
+  }
+}
+
+Table fabricante {
+  id int [pk, increment]
+  codigo varchar(20) [unique, not null]
+  nombre varchar(150) [not null]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  created_by varchar(50)
+  updated_by varchar(50)
+  
+  indexes {
+    codigo [unique]
+    (activo, nombre)
+  }
+}
+
+Table segmento {
+  id int [pk, increment]
+  codigo varchar(20) [unique, not null]
+  nombre varchar(150) [not null]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  indexes {
+    (activo, nombre)
+  }
+}
+
+Table presentacion {
+  id int [pk, increment]
+  codigo varchar(20) [unique, not null]
+  nombre varchar(150) [not null]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+}
+
+Table unidad_medida {
+  id int [pk, increment]
+  codigo varchar(20) [unique, not null]
+  nombre varchar(100) [not null]
+  abreviatura varchar(10) [not null, note: "pza, kg, lt, m"]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    abreviatura [unique]
+  }
+}
+
+Table sub_unidad_medida {
+  id int [pk, increment]
+  codigo varchar(20) [unique, not null]
+  nombre varchar(100) [not null]
+  id_unidad_medida int [ref: > unidad_medida.id, not null, note: "FK → Unidad padre"]
+  factor_conversion decimal(10,4) [not null, note: "Ej: 1 caja = 24 pzas"]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    id_unidad_medida [note: "FK index"]
+    (activo, id_unidad_medida)
+  }
+}
+
+// ======================================================================
+// 2. PRODUCTOS  (schema_xia_products)
+// ======================================================================
+
+Table producto {
+  id int [pk, increment]
+  codigo varchar(30) [unique, not null, note: "SKU/Código interno"]
+  codigo_barras varchar(50) [unique, note: "Código de barras (EAN/UPC)"]
+  nombre varchar(250) [not null]
+  descripcion_corta varchar(100)
+  descripcion_larga text
+  id_marca int [ref: > marca.id]
+  id_fabricante int [ref: > fabricante.id]
+  id_segmento int [ref: > segmento.id]
+  id_presentacion int [ref: > presentacion.id]
+  id_unidad_medida int [ref: > unidad_medida.id, not null]
+  id_sub_unidad_medida int [ref: > sub_unidad_medida.id]
+  piezas_por_unidad decimal(10,2) [default: 1, note: "Unidades base por unidad de venta"]
+  factor_conversion_1 decimal(10,4) [note: "Conversión a unidad alterna 1"]
+  factor_conversion_2 decimal(10,4) [note: "Conversión a unidad alterna 2"]
+  factor_conversion_3 decimal(10,4) [note: "Conversión a unidad alterna 3"]
+  iva double [default: 0, note: "IVA del producto (%)"]
+  ieps double [default: 0, note: "IEPS (%)"]
+  stock_minimo decimal(10,2) [default: 0]
+  stock_maximo decimal(10,2) [default: 0]
+  existencia_actual decimal(10,2) [default: 0, note: "Stock total calculado"]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  created_by varchar(50)
+  updated_by varchar(50)
+  
+  indexes {
+    codigo [unique]
+    codigo_barras [unique]
+    (activo, nombre) [note: "Búsqueda rápida de activos"]
+    id_marca [note: "FK"]
+    id_fabricante [note: "FK"]
+    id_segmento [note: "FK"]
+    id_presentacion [note: "FK"]
+    (activo, id_marca, id_segmento) [note: "Filtro combinado frecuente"]
+  }
+}
+
+Table producto_imagen {
+  id int [pk, increment]
+  id_producto int [ref: > producto.id, not null]
+  url varchar(500) [not null, note: "URL en S3/CDN (NO guardar bytes en BD)"]
+  descripcion varchar(250)
+  orden int [default: 0, note: "Orden de visualización"]
+  principal boolean [default: false, note: "Imagen principal del producto"]
+  created_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    (id_producto, orden)
+    (id_producto, principal) [note: "Búsqueda de imagen principal"]
+  }
+}
+
+Table producto_precio {
+  id int [pk, increment]
+  id_producto int [ref: > producto.id, not null]
+  precio_costo decimal(12,4) [not null, note: "Último costo de adquisición"]
+  precio_venta decimal(12,4) [not null, note: "Precio de venta al público"]
+  porcentaje_descuento decimal(5,2) [default: 0]
+  importe_descuento decimal(12,4) [default: 0]
+  fecha_inicio date [not null, note: "Vigencia desde"]
+  fecha_fin date [note: "null = vigente"]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  created_by varchar(50)
+  
+  indexes {
+    id_producto
+    (id_producto, activo, fecha_inicio) [note: "Precio vigente por producto"]
+    (fecha_inicio, fecha_fin) [note: "Rango de vigencia"]
+  }
+  
+  Note: "Un producto puede tener historial de precios. El activo con fecha_fin NULL es el vigente."
+}
+
+// ======================================================================
+// 3. IMPUESTOS  (schema_xia_taxes)
+// ======================================================================
+
+Table impuesto {
+  id int [pk, increment]
+  tipo varchar(20) [not null, note: "IVA, IEPS, ISH, etc."]
+  clave varchar(10) [unique, not null, note: "Clave SAT (México)"]
+  descripcion varchar(200)
+  porcentaje decimal(6,4) [not null, note: "16.0000 = 16%"]
+  aplicacion varchar(20) [note: "TASA, CUOTA, EXENTO"]
+  activo boolean [default: true]
+  
+  indexes {
+    clave [unique]
+    (activo, tipo)
+  }
+}
+
+Table impuesto_grupo {
+  id int [pk, increment]
+  nombre varchar(100) [not null, unique]
+  descripcion varchar(250)
+  activo boolean [default: true]
+  
+  indexes {
+    nombre [unique]
+  }
+}
+
+Table impuesto_grupo_detalle {
+  id_impuesto_grupo int [ref: > impuesto_grupo.id, not null]
+  id_impuesto int [ref: > impuesto.id, not null]
+  orden int [default: 1, note: "Orden de aplicación"]
+  
+  indexes {
+    (id_impuesto_grupo, id_impuesto) [unique, note: "UNIQUE evita duplicados"]
+  }
+  
+  Note: "PK compuesta natural = (id_impuesto_grupo, id_impuesto). Sin ID artificial."
+}
+
+Table producto_impuesto {
+  id_producto int [ref: > producto.id, not null]
+  id_impuesto_grupo int [ref: > impuesto_grupo.id, not null]
+  
+  indexes {
+    (id_producto, id_impuesto_grupo) [unique, note: "Producto pertenece a grupo de impuestos una sola vez"]
+    id_producto [note: "Buscar impuestos de un producto"]
+    id_impuesto_grupo [note: "Buscar productos en un grupo"]
+  }
+}
+
+// ======================================================================
+// 4. ALMACENES E INVENTARIO  (schema_xia_warehouse)
+// ======================================================================
+
+Table almacen {
+  id int [pk, increment]
+  codigo varchar(20) [unique, not null]
+  nombre varchar(150) [not null]
+  direccion varchar(250)
+  tipo varchar(30) [note: "GENERAL, CONSIGNACION, TRANSITO, VIRTUAL"]
+  es_default boolean [default: false]
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    codigo [unique]
+    (activo, nombre)
+  }
+}
+
+Table almacen_usuario {
+  id_almacen int [ref: > almacen.id, not null]
+  id_usuario int [not null, note: "FK → Servicio de Autenticación"]
+  id_grupo int [note: "Rol/grupo del usuario en este almacén"]
+  
+  indexes {
+    (id_almacen, id_usuario) [unique]
+    id_usuario [note: "Buscar almacenes de un usuario"]
+  }
+}
+
+Table carga {
+  id int [pk, increment]
+  codigo varchar(30) [unique, not null, note: "Número de carga/remisión"]
+  id_almacen_origen int [ref: > almacen.id, note: "Almacén que envía"]
+  id_almacen_destino int [ref: > almacen.id, not null, note: "Almacén que recibe"]
+  tipo_carga varchar(20) [not null, note: "ENTRADA, SALIDA, TRANSFERENCIA, AJUSTE"]
+  fecha_carga date [not null]
+  estatus varchar(20) [default: "PENDIENTE", note: "PENDIENTE → EN_PROCESO → COMPLETADO → CANCELADO"]
+  notas text
+  created_by varchar(50)
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    codigo [unique]
+    (id_almacen_destino, estatus) [note: "Cargas pendientes por almacén"]
+    (fecha_carga) [note: "Búsqueda por fecha"]
+    (tipo_carga, estatus) [note: "Filtrar por tipo y estado"]
+  }
+}
+
+Table carga_detalle {
+  id int [pk, increment]
+  id_carga int [ref: > carga.id, not null]
+  id_producto int [ref: > producto.id, not null]
+  cantidad decimal(10,2) [not null]
+  precio_unitario decimal(12,4) [note: "Costo unitario al momento de la carga"]
+  stock_inicial decimal(10,2) [note: "Existencia antes del movimiento"]
+  stock_final decimal(10,2) [note: "Existencia después del movimiento"]
+  
+  indexes {
+    (id_carga, id_producto) [unique, note: "Un producto por carga una sola vez"]
+    id_producto [note: "Consultar movimientos de un producto"]
+  }
+}
+
+Table carga_lote {
+  id int [pk, increment]
+  id_carga_detalle int [ref: > carga_detalle.id, not null, note: "FK → detalle de carga (hereda id_producto)"]
+  lote varchar(50) [not null]
+  cantidad decimal(10,2) [not null]
+  fecha_caducidad date
+  ubicacion varchar(50) [note: "Pasillo, rack, nivel"]
+  
+  indexes {
+    (id_carga_detalle, lote) [unique]
+    (fecha_caducidad) [note: "Alertas de caducidad"]
+    (lote) [note: "Trazabilidad de lote"]
+  }
+}
+
+Table inventario {
+  id_producto int [ref: > producto.id, not null]
+  id_almacen int [ref: > almacen.id, not null]
+  stock_actual decimal(10,2) [default: 0]
+  stock_comprometido decimal(10,2) [default: 0, note: "Apartado para ventas no completadas"]
+  stock_disponible decimal(10,2) [default: 0, note: "stock_actual - stock_comprometido"]
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    (id_producto, id_almacen) [unique, note: "PK compuesta natural"]
+    id_almacen
+    (stock_disponible) [note: "Productos con bajo inventario"]
+  }
+}
+
+Table inventario_lote {
+  id int [pk, increment]
+  id_producto int [ref: > producto.id, not null]
+  id_almacen int [ref: > almacen.id, not null]
+  lote varchar(50) [not null]
+  cantidad decimal(10,2) [not null]
+  fecha_caducidad date
+  ubicacion varchar(50)
+  
+  indexes {
+    (id_producto, id_almacen, lote) [unique]
+    (fecha_caducidad) [note: "Productos próximos a caducar"]
+    (id_producto) [note: "Trazabilidad por producto"]
+  }
+}
+
+// ======================================================================
+// 5. VENTAS  (schema_xia_sales - para microservicio :9082)
+// ======================================================================
+
+Table cliente {
+  id int [pk, increment]
+  codigo varchar(30) [unique]
+  nombre varchar(250) [not null]
+  rfc varchar(13) [unique, note: "RFC (México)"]
+  telefono varchar(20)
+  email varchar(100)
+  direccion text
+  activo boolean [default: true]
+  created_at timestamp [default: `now()`, not null]
+  updated_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    rfc [unique]
+    (activo, nombre)
+  }
+}
+
+Table venta {
+  id bigint [pk, increment, note: "bigint → millones de registros esperados"]
+  folio varchar(30) [unique, not null, note: "Folio fiscal/tienda"]
+  id_cliente int [ref: > cliente.id]
+  id_almacen int [ref: > almacen.id, not null]
+  fecha timestamp [default: `now()`, not null]
+  subtotal decimal(12,4) [not null]
+  descuento decimal(12,4) [default: 0]
+  impuesto_total decimal(12,4) [default: 0]
+  total decimal(12,4) [not null]
+  estatus varchar(20) [default: "COMPLETADA", note: "COMPLETADA, CANCELADA, DEVOLUCION"]
+  created_by varchar(50)
+  created_at timestamp [default: `now()`, not null]
+  
+  indexes {
+    folio [unique]
+    (fecha) [note: "Reportes por período"]
+    (id_cliente, fecha) [note: "Historial de cliente"]
+    (id_almacen, fecha) [note: "Ventas por sucursal"]
+    (estatus, fecha) [note: "Cancelaciones del día"]
+  }
+  
+  Note: "PARTICIÓN por año/mes cuando supere 10M registros."
+}
+
+Table venta_detalle {
+  id bigint [pk, increment, note: "bigint → proporcional a ventas"]
+  id_venta bigint [ref: > venta.id, not null]
+  id_producto int [ref: > producto.id, not null]
+  cantidad decimal(10,2) [not null]
+  precio_unitario decimal(12,4) [not null]
+  descuento decimal(12,4) [default: 0]
+  impuesto decimal(12,4) [default: 0]
+  subtotal decimal(12,4) [not null]
+  lote varchar(50) [note: "Trazabilidad del lote vendido"]
+  
+  indexes {
+    id_venta
+    id_producto [note: "Rotación de producto"]
+    (id_producto, lote) [note: "Trazabilidad"]
+  }
+  
+  Note: "PARTICIÓN heredada de venta."
+}
+
+// ======================================================================
+// 6. TABLAS DE CONFIGURACIÓN
+// ======================================================================
+
+Table configuracion {
+  clave varchar(100) [pk, note: "Clave única de configuración"]
+  valor text [not null]
+  tipo varchar(20) [default: "STRING", note: "STRING, NUMBER, BOOLEAN, JSON"]
+  descripcion varchar(250)
+  updated_at timestamp [default: `now()`, not null]
+}
+
+// ======================================================================
+// AGRUPACIONES VISUALES
+// ======================================================================
+
+TableGroup "1. Catálogos Maestros" {
+  marca
+  fabricante
+  segmento
+  presentacion
+  unidad_medida
+  sub_unidad_medida
+}
+
+TableGroup "2. Productos" {
+  producto
+  producto_imagen
+  producto_precio
+}
+
+TableGroup "3. Impuestos" {
+  impuesto
+  impuesto_grupo
+  impuesto_grupo_detalle
+  producto_impuesto
+}
+
+TableGroup "4. Almacenes e Inventario" {
+  almacen
+  almacen_usuario
+  carga
+  carga_detalle
+  carga_lote
+  inventario
+  inventario_lote
+}
+
+TableGroup "5. Ventas (microservicio :9082)" {
+  cliente
+  venta
+  venta_detalle
+}
+
+TableGroup "6. Configuración" {
+  configuracion
+}
+
+// ======================================================================
+// MAPEO DE MIGRACIÓN: TABLA VIEJA → NUEVA
+// ======================================================================
+// lu_marca            → marca              (sControl→activo, sFecha→created_at)
+// lu_fabricante       → fabricante
+// lu_segmento         → segmento
+// lu_presentacion     → presentacion
+// lu_unidad           → unidad_medida
+// lu_sub_unidad       → sub_unidad_medida
+// lu_producto         → producto           (se eliminan precios → van a producto_precio)
+// lu_imagen           → producto_imagen    (byte[] → url string)
+// lista_precios       → producto_precio    (+ fecha_inicio, fecha_fin)
+// impuesto            → impuesto
+// impuesto_gpo        → impuesto_grupo
+// impuesto_gpo_rel    → impuesto_grupo_detalle  (PK cambia a compuesta)
+// impuesto_prod_gpo   → producto_impuesto       (PK cambia a compuesta)
+// lu_almacen          → almacen
+// user_almacen        → almacen_usuario
+// alm_carga           → carga              (+ origen, tipo, estatus como string)
+// alm_carga_pro       → carga_detalle      (+ stock_inicial, stock_final)
+// alm_carga_stock     → carga_lote         (hereda producto vía carga_detalle)
+// NUEVO               → inventario         (stock en tiempo real)
+// NUEVO               → inventario_lote    (stock por lote)
+// NUEVO               → cliente
+// NUEVO               → venta
+// NUEVO               → venta_detalle
+// ======================================================================
+// MEJORAS APLICADAS:
+// ✅ PK compuestas naturales en tablas de unión (sin ID artificial)
+// ✅ UNIQUE en relaciones N:N para evitar duplicados
+// ✅ boolean en vez de int para flags
+// ✅ created_at/updated_at en todas las tablas
+// ✅ Índices compuestos para consultas frecuentes
+// ✅ Separación de schemas por dominio
+// ✅ Histórico de precios con fecha_inicio/fecha_fin
+// ✅ Imágenes por URL (NO byte[] en BD)
+// ✅ inventario como tabla desnormalizada para consultas rápidas
+// ✅ Trazabilidad de lotes completa
+// ✅ Particionamiento planeado para ventas
+// ✅ Relaciones JPA bien definidas (FK reales con índices)
+// ✅ Estados como VARCHAR para legibilidad (PENDIENTE, COMPLETADO...)
+// ======================================================================

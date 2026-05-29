@@ -1,0 +1,340 @@
+@startuml Arquitectura_Sistema_XIA
+!theme plain
+title Diagrama de Despliegue - Stack XIA
+
+node "Cliente" {
+  [Navegador] 
+}
+
+node "Docker Host" {
+  
+  node "Admin (React)" as admin {
+    [nginx:80] .3001.> [port 3001]
+  }
+  
+  node "PV (React)" as pv {
+    [nginx:80] .3002.> [port 3002]
+  }
+  
+  node "Auth Mock" as auth {
+    [Express / Node 18]
+  }
+  
+  node "Backend" as backend {
+    [Spring Boot 2.6 / Java 8]
+  }
+  
+  database "PostgreSQL 14" as db {
+    [xiaproduction]
+  }
+}
+
+[Navegador] --> admin : HTTP :3001
+[Navegador] --> pv : HTTP :3002
+admin -down-> backend : Axios :9080/xia
+pv -down-> backend : Axios :9080/xia
+admin -down-> auth : Axios :9081
+pv -down-> auth : Axios :9081
+backend -down-> db : JDBC :5432
+
+@enduml
+
+
+
+@startuml Diagrama_Clases_Entidades
+!theme plain
+title Modelo de Datos - Entidades JPA
+
+package "Catálogos Maestros" #LightBlue {
+  
+  class LuProductoEntity {
+    +id : Long
+    +nombre : String
+    +descripcion : String
+    +precio_compra : BigDecimal
+    +precio_venta : BigDecimal
+    +codigo_barras : String
+    +estatus : Integer
+  }
+  
+  class LuMarcaEntity {
+    +id : Long
+    +nombre : String
+    +estatus : Integer
+  }
+  
+  class LuFabricanteEntity {
+    +id : Long
+    +nombre : String
+    +estatus : Integer
+  }
+  
+  class LuSegmentoEntity {
+    +id : Long
+    +nombre : String
+    +estatus : Integer
+  }
+  
+  class LuPresentacionEntity {
+    +id : Long
+    +nombre : String
+    +estatus : Integer
+  }
+  
+  class LuUnidadEntity {
+    +id : Long
+    +nombre : String
+    +abreviatura : String
+    +estatus : Integer
+  }
+  
+  class LuSubUnidadEntity {
+    +id : Long
+    +nombre : String
+    +factor_conversion : Double
+    +estatus : Integer
+  }
+  
+  class LuImagenEntity {
+    +id : Long
+    +url : String
+    +descripcion : String
+  }
+}
+
+package "Impuestos" #LightYellow {
+  class Impuesto {
+    +id : Long
+    +nombre : String
+    +porcentaje : Double
+    +estatus : Integer
+  }
+  
+  class ImpuestoGpo {
+    +id : Long
+    +nombre : String
+    +estatus : Integer
+  }
+  
+  class ImpuestoGpoRel {
+    +id : Long
+  }
+  
+  class ImpuestoProdGpo {
+    +id : Long
+  }
+}
+
+package "Almacenes e Inventario" #LightGreen {
+  class LuAlmacenEntity {
+    +id : Long
+    +nombre : String
+    +direccion : String
+    +estatus : Integer
+  }
+  
+  class UserAlmacen {
+    +id : Long
+  }
+  
+  class AlmCarga {
+    +id : Long
+    +fecha : Date
+    +estatus : Integer
+  }
+  
+  class AlmCargaProd {
+    +id : Long
+    +stock_inicial : Integer
+    +stock : Integer
+    +fecha_caducidad : Date
+  }
+  
+  class AlmCargaStock {
+    +id : Long
+    +stock : Integer
+    +lote : String
+    +fecha_caducidad : Date
+  }
+}
+
+package "Precios" #LightPink {
+  class ListaPrecioEntity {
+    +id : Long
+    +precio_compra : BigDecimal
+    +precio_venta : BigDecimal
+    +estatus : Integer
+  }
+}
+
+' Relaciones Producto
+LuProductoEntity }o--|| LuMarcaEntity : id_marca
+LuProductoEntity }o--|| LuFabricanteEntity : id_fabricante
+LuProductoEntity }o--|| LuSegmentoEntity : id_segmento
+LuProductoEntity }o--|| LuPresentacionEntity : id_presentacion
+LuProductoEntity }o--|| LuUnidadEntity : id_unidad
+LuProductoEntity }o--|| LuSubUnidadEntity : id_subunidad
+
+LuProductoEntity ||--o{ LuImagenEntity : tiene >
+LuProductoEntity ||--o{ ListaPrecioEntity : tiene >
+LuProductoEntity ||--o{ ImpuestoProdGpo : tiene >
+
+' Relaciones Impuestos
+ImpuestoGpo ||--o{ ImpuestoGpoRel : contiene >
+Impuesto ||--o{ ImpuestoGpoRel : contiene >
+ImpuestoProdGpo }o--|| ImpuestoGpo : pertenece_a >
+
+' Relaciones Almacenes
+LuAlmacenEntity ||--o{ UserAlmacen : asignado_a >
+LuAlmacenEntity ||--o{ AlmCarga : recibe >
+AlmCarga ||--o{ AlmCargaProd : contiene >
+AlmCargaProd }o--|| LuProductoEntity : es_producto >
+AlmCargaProd ||--o{ AlmCargaStock : desglosa >
+
+@enduml
+
+
+
+@startuml Flujo_Login
+!theme plain
+title Secuencia - Login (Mock)
+
+actor Usuario
+participant "Admin/PV\n(React)" as Front
+participant "Auth Mock\n(:9081)" as Auth
+participant "Backend\n(:9080/xia)" as Backend
+
+Usuario -> Front : Ingresa credenciales
+Front -> Auth : POST /login\n{ usuario, password }
+Auth -> Auth : Valida contra\nadmin/admin
+Auth --> Front : { token, rol, nombre }
+Front -> Front : Guarda token en Redux
+Front -> Backend : GET /producto\nHeaders: Authorization
+Backend --> Front : [productos...]
+Front --> Usuario : Muestra dashboard
+
+@enduml
+
+
+
+@startuml Flujo_Carga_Inventario
+!theme plain
+title Secuencia - Carga de Inventario
+
+actor "Usuario Admin" as User
+participant "Admin React" as Front
+participant "Backend\n(:9080)" as API
+database "PostgreSQL" as DB
+
+User -> Front : Crea nueva carga de inventario
+Front -> API : POST /carga\n{ id_almacen, fecha }
+
+API -> DB : INSERT AlmCarga
+DB --> API : id_carga
+
+loop por cada producto
+  Front -> API : POST /carga/producto\n{ id_carga, id_producto, stock }
+  API -> DB : INSERT AlmCargaProd
+  DB --> API : ok
+  
+  opt si tiene lote/caducidad
+    API -> DB : INSERT AlmCargaStock\n{ id_carga, id_producto, lote, fecha_cad }
+  end
+end
+
+API -> DB : UPDATE AlmCarga SET estatus=1
+API --> Front : Carga completada
+Front --> User : Inventario actualizado
+
+@enduml
+
+
+
+@startuml Mapa_APIs_REST
+!theme plain
+title APIs REST del Backend (:9080/xia)
+
+rectangle "Backend Spring Boot" {
+  
+  package "/producto" as prod #LightBlue {
+    [GET /all]
+    [GET /{id}]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+    [POST /buscar]
+    [GET /imagenes/{id}]
+  }
+  
+  package "/carga" as carga #LightGreen {
+    [GET /all]
+    [GET /{id}]
+    [POST /]
+    [PUT /]
+    [GET /productos/{id_carga}]
+    [POST /producto]
+    [GET /stock]
+  }
+  
+  package "/precios" as precios #LightPink {
+    [GET /all]
+    [GET /{id}]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+  
+  package "/impuesto" as imp #LightYellow {
+    [GET /all]
+    [GET /{id}]
+    [POST /]
+    [PUT /]
+    [GET /grupos]
+    [POST /grupo]
+  }
+  
+  package "/marca" as marca #Wheat {
+    [GET /all]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+  
+  package "/fabricante" as fab #Wheat {
+    [GET /all]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+  
+  package "/segmento" as seg #Wheat {
+    [GET /all]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+  
+  package "/presentacion" as pres #Wheat {
+    [GET /all]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+  
+  package "/unidad" as uni #Wheat {
+    [GET /all]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+  
+  package "/subUnidad" as sub #Wheat {
+    [GET /all]
+    [GET /por_unidad/{id}]
+    [POST /]
+    [PUT /]
+    [DELETE /{id}]
+  }
+}
+
+@enduml

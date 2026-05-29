@@ -1,0 +1,184 @@
+// ============================================================
+// DIAGRAMA DBML - Sistema XIA
+// Pega este código en https://dbdiagram.io
+// ============================================================
+
+Table LuMarcaEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  estatus int [default: 1]
+}
+
+Table LuFabricanteEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  estatus int [default: 1]
+}
+
+Table LuSegmentoEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  estatus int [default: 1]
+}
+
+Table LuPresentacionEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  estatus int [default: 1]
+}
+
+Table LuUnidadEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  abreviatura varchar(10)
+  estatus int [default: 1]
+}
+
+Table LuSubUnidadEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  factor_conversion double
+  estatus int [default: 1]
+  id_unidad bigint [ref: > LuUnidadEntity.id]
+}
+
+Table LuProductoEntity {
+  id bigint [pk, increment]
+  nombre varchar(200) [not null]
+  descripcion text
+  precio_compra decimal(10,2)
+  precio_venta decimal(10,2)
+  codigo_barras varchar(50)
+  estatus int [default: 1]
+  id_marca bigint [ref: > LuMarcaEntity.id]
+  id_fabricante bigint [ref: > LuFabricanteEntity.id]
+  id_segmento bigint [ref: > LuSegmentoEntity.id]
+  id_presentacion bigint [ref: > LuPresentacionEntity.id]
+  id_unidad bigint [ref: > LuUnidadEntity.id]
+  id_subunidad bigint [ref: > LuSubUnidadEntity.id]
+}
+
+Table LuImagenEntity {
+  id bigint [pk, increment]
+  url varchar(500)
+  descripcion varchar(200)
+  id_producto bigint [ref: > LuProductoEntity.id]
+}
+
+Table ListaPrecioEntity {
+  id bigint [pk, increment]
+  precio_compra decimal(10,2)
+  precio_venta decimal(10,2)
+  estatus int [default: 1]
+  id_producto bigint [ref: > LuProductoEntity.id]
+}
+
+// ---- IMPUESTOS ----
+
+Table Impuesto {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  porcentaje double
+  estatus int [default: 1]
+}
+
+Table ImpuestoGpo {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  estatus int [default: 1]
+}
+
+Table ImpuestoGpoRel {
+  id bigint [pk, increment]
+  id_impuesto_gpo bigint [ref: > ImpuestoGpo.id]
+  id_impuesto bigint [ref: > Impuesto.id]
+}
+
+Table ImpuestoProdGpo {
+  id bigint [pk, increment]
+  id_producto bigint [ref: > LuProductoEntity.id]
+  id_impuesto_gpo bigint [ref: > ImpuestoGpo.id]
+}
+
+// ---- ALMACENES E INVENTARIO ----
+
+Table LuAlmacenEntity {
+  id bigint [pk, increment]
+  nombre varchar(100) [not null]
+  direccion varchar(200)
+  estatus int [default: 1]
+}
+
+Table UserAlmacen {
+  id bigint [pk, increment]
+  id_user varchar(50)
+  id_almacen bigint [ref: > LuAlmacenEntity.id]
+}
+
+Table AlmCarga {
+  id bigint [pk, increment]
+  fecha date
+  estatus int [default: 0]
+  id_almacen bigint [ref: > LuAlmacenEntity.id]
+}
+
+Table AlmCargaProd {
+  id bigint [pk, increment]
+  stock_inicial int
+  stock int
+  fecha_caducidad date
+  id_carga bigint [ref: > AlmCarga.id]
+  id_producto bigint [ref: > LuProductoEntity.id]
+}
+
+Table AlmCargaStock {
+  id bigint [pk, increment]
+  stock int
+  lote varchar(50)
+  fecha_caducidad date
+  id_carga bigint [ref: > AlmCarga.id]
+  id_producto bigint [ref: > LuProductoEntity.id]
+}
+
+// ============================================================
+// AGRUPACION VISUAL POR MODULOS
+// ============================================================
+
+TableGroup CatalogoMaestro {
+  LuMarcaEntity
+  LuFabricanteEntity
+  LuSegmentoEntity
+  LuPresentacionEntity
+  LuUnidadEntity
+  LuSubUnidadEntity
+}
+
+TableGroup ProductoCentral {
+  LuProductoEntity
+  LuImagenEntity
+  ListaPrecioEntity
+}
+
+TableGroup Impuestos {
+  Impuesto
+  ImpuestoGpo
+  ImpuestoGpoRel
+  ImpuestoProdGpo
+}
+
+TableGroup AlmacenesInventario {
+  LuAlmacenEntity
+  UserAlmacen
+  AlmCarga
+  AlmCargaProd
+  AlmCargaStock
+}
+
+// ============================================================
+// ESQUEMAS DE BD
+// Schema: xia_maestra_system  (catálogos, productos, impuestos, precios)
+// Schema: system_xia_transactional (almacenes, carga, inventario)
+
+// Nota: Las tablas UserAlmacen, AlmCarga, AlmCargaProd, AlmCargaStock
+// usan el schema system_xia_transactional
+// ============================================================

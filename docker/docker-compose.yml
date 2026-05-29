@@ -1,0 +1,68 @@
+services:
+
+  postgres:
+    image: postgres:14-alpine
+    container_name: xia-postgres
+    environment:
+      POSTGRES_DB: xiaproduction
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - xia-pgdata:/var/lib/postgresql/data
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d xiaproduction"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/backend/Dockerfile
+    container_name: xia-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/xiaproduction
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      SPRING_JPA_HIBERNATE_DDL_AUTO: update
+    ports:
+      - "9080:9080"
+
+  auth-mock:
+    build:
+      context: ..
+      dockerfile: deploy/auth-mock/Dockerfile
+    container_name: xia-auth-mock
+    ports:
+      - "9081:9081"
+
+  admin:
+    build:
+      context: ..
+      dockerfile: deploy/admin/Dockerfile
+    container_name: xia-admin
+    ports:
+      - "3001:80"
+    depends_on:
+      - backend
+      - auth-mock
+
+  pv:
+    build:
+      context: ..
+      dockerfile: deploy/pv/Dockerfile
+    container_name: xia-pv
+    ports:
+      - "3002:80"
+    depends_on:
+      - backend
+      - auth-mock
+
+volumes:
+  xia-pgdata:

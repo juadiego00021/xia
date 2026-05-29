@@ -1,0 +1,93 @@
+
+
+export const initialStore = {
+    darkMode: false,
+    isLogged: false,
+    isOpen: false,
+    isLoginOpen: false,
+    isRegisterOpen: false,
+    user: [],
+    errorlogin:"",
+    backdrop: false,
+    isOpenMAlmacenes: false,
+    almacenes: [], 
+    almacenes_busqueda: [], 
+    almacen_selected:[], 
+    almacen_stock: [],
+    alm_movimientos: [],
+    productos: [],
+    productos_catalogos: [
+    ],
+    productos_busqueda: [],
+    producto_selected: [],
+    isOpenMProductos: false,
+    snack: {open:false,text:'',severity:'success'},
+    segmentos: [],
+    segmentos_busqueda:[],
+    segmento_selected: [],
+    isOpenMSegmento: false,
+    marcas: [],
+    marcas_busqueda: [],
+    marca_selected: [],
+    isOpenMMarcas: false,
+    presentacion: [],
+    presentacion_busqueda: [],
+    presentacion_selected: [],
+    isOpenMPresentacion: false,
+    unidades: [],
+    unidades_busqueda: [],
+    unidades_selected: [],
+    isOpenMUnidades: false,
+    subunidades: [],
+    subunidades_busqueda: [],
+    subunidades_selected: [],
+    isOpenMSubUnidades: false,
+    fabricantes: [],
+    fabricantes_busqueda: [],    
+    fabricante_selected: [],
+    isOpenMFabricante: false,
+    productos_precio:[],
+    productos_precio_busqueda:[],
+    productos_precio_selected:[],
+    isOpenPrecios: false,
+    isOpenMPIMages: false,
+    isOpenMImagenes: false,
+    images_busqueda: [],
+    isOpenMEntradas: false,
+    isOpenMSalidas: false,
+    entradas: [
+        
+    ], 
+    salidas_busqueda:[
+       
+    ], 
+    entrada_selected:[], 
+    //isOpenMFabricante: false,
+    salidas: [
+       
+    ], 
+    entradas_busqueda:[
+       
+    ], 
+    usuarios: [ ],
+    usuario_selected: [],
+    usuario_almacenes: [],
+    impuestos:[],
+    impuestos_busqueda:[],
+    impuestos_selected:[],
+    isOpenImpuesto: false,
+    gpoimpuestos:[],
+    gpoimpuestos_busqueda:[],
+    gpoimpuestos_selected:[],
+    isOpenGpoImpuesto: false,
+    gpoImpuestoProducto: [],
+
+    articuloscargaList:[],
+    isOpenModalArtCargas: false,
+    articulosEncontradosList: [],
+    promocionesList: [],
+    descuentosList: [],
+
+}
+
+

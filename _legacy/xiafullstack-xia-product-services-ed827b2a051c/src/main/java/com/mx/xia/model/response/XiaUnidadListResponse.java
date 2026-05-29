@@ -1,0 +1,24 @@
+package com.mx.xia.model.response;
+
+import java.io.Serializable;
+import java.util.List;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.mx.xia.model.LuUnidadVO;
+
+import lombok.Data;
+import lombok.Generated;
+
+@Data
+@Generated
+public class XiaUnidadListResponse implements Serializable {
+
+	private static final long serialVersionUID = 1L;
+
+	@JsonProperty("description")
+	private String description;
+
+	@JsonProperty("LuProductoVOs")
+	private List<LuUnidadVO> luUnidadVOs;
+	
+}

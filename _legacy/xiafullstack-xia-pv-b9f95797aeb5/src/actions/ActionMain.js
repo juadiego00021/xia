@@ -1,0 +1,43 @@
+export const ADD_CART = "ADD_CART";
+export const REMOVE_CART = "REMOVE_CART";
+export const ADD_FAVS = "ADD_FAVS";
+export const REMOVE_FAVS = "REMOVE_FAVS";
+export const ADD_ITEMS = "ADD_ITEMS";
+export const MINUS_ITEMS = "MINUS_ITEMS";
+export const GET_TOTAL_ITEMS = "GET_TOTAL_ITEMS";
+export const GET_TOTAL_AMOUNT = "GET_TOTAL_AMOUNT";
+export const GET_ITEMS = "GET_ITEMS";
+export const GET_CLIENTES = "GET_CLIENTES";
+export const SIGN_IN = "SIGN_IN";
+export const OPEN_MODAL = "OPEN_MODAL";
+export const CLOSE_MODAL = "CLOSE_MODAL";
+export const ADD_CART_F = "CLOSE_MODAL";
+export const LOGOUT = "LOGOUT";
+export const ONSELECT = "ONSELECT";
+export const ADD_CLIENTE ="ADD_CLIENTE";
+export const SET_THEME = "SET_THEME";
+export const REDIRECT = "REDIRECT";
+export const SET_SNACKBAR = "SET_SNACKBAR";
+export const SET_BACKDROP = "SET_BACKDROP";
+export const SET_PRODUCTOS = "SET_PRODUCTOS";
+export const SET_PRODUCTOS_CATALOGOS = "SET_PRODUCTOS_CATALOGOS";
+export const HANDLE_CHANGE_PRODUCTOS = "HANDLE_CHANGE_PRODUCTOS";
+export const SET_PRODUCTO_SELECT ="SET_PRODUCTO_SELECT";
+export const CLOSE_ALERT = "CLOSE_ALERT";
+// checkout
+export const SET_CART = "SET_CART";
+export const SET_RESUME = "SET_RESUME";
+
+export const SET_ERROR_LOGIN = "SET_ERROR_LOGIN";
+export const SET_ALM_MOVS = "SET_ALM_MOVS";
+export const SET_ALM_MOVS_TOTALES = "SET_ALM_MOVS_TOTALES";
+
+export const SET_ALM_MOVS_CORTE = "SET_ALM_MOVS_CORTE";
+export const SET_TOTALES_MOVS_CORTE = "SET_TOTALES_MOVS_CORTE";
+export const SET_TOTALES_MOVS_RES = "SET_TOTALES_MOVS_RES";
+export const  SET_DATOS_TICKET = "SET_DATOS_TICKET";
+
+export const  SET_REIMPRIMIR = "SET_REIMPRIMIR";
+
+export const SET_MODAL_ARTICULOS = "SET_MODAL_ARTICULOS";
+export const SET_ARTICULOS_ENCONTRADOS = "SET_ARTICULOS_ENCONTRADOS";

@@ -1,0 +1,58 @@
+.App {
+  text-align: center;
+  /* background-color: #f2edf3; */
+}
+
+
+.searchTop:hover, .cardproduct:hover {
+  animation: swing 1s ease;
+  animation-iteration-count: 1;
+ }
+
+ @keyframes swing {
+  15% {
+    -webkit-transform: translateX(5px);
+    transform: translateX(5px);
+  }
+  30% {
+    -webkit-transform: translateX(-5px);
+    transform: translateX(-5px);
+  }
+  50% {
+    -webkit-transform: translateX(3px);
+    transform: translateX(3px);
+  }
+  65% {
+    -webkit-transform: translateX(-3px);
+    transform: translateX(-3px);
+  }
+  80% {
+    -webkit-transform: translateX(2px);
+    transform: translateX(2px);
+  }
+  100% {
+    -webkit-transform: translateX(0);
+    transform: translateX(0);
+  }
+}
+
+.logo_grid{
+  height: 135px;
+  width: 135px;
+  background-color: #fff;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.logo_grid_ticket{
+  height: 85px;
+  width: 135px;
+  background-color: #fff;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+a:link, a:visited, a:active {
+  text-decoration:none;
+  color: "#001";
+}

@@ -1,0 +1,32 @@
+#!/bin/bash
+# XIA POS - npm wrapper para proyectos Dockerizados sin Node en el host
+
+cd "$(dirname "$0")"
+
+case "$1 $2" in
+  "run dev")
+    exec ./xia up
+    ;;
+  "run build")
+    echo "🔨 Build del frontend en Docker..."
+    docker compose exec frontend npm run build
+    ;;
+  "run stop")
+    exec ./xia down
+    ;;
+  "install")
+    echo "📦 Instalando dependencias del frontend..."
+    docker compose exec frontend npm install
+    ;;
+  *)
+    echo "XIA POS - npm wrapper"
+    echo ""
+    echo "Comandos disponibles:"
+    echo "  npm run dev     → Inicia todo (frontend + backend + db)"
+    echo "  npm run build   → Build de producción"
+    echo "  npm run stop    → Detiene todo"
+    echo "  npm install     → Instala dependencias del frontend"
+    echo ""
+    echo "Para más opciones usa: ./xia"
+    ;;
+esac
